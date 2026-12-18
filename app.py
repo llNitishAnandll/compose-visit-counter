@@ -14,6 +14,7 @@ r = redis.Redis(
 
 # Which deployment color this container belongs to (blue/green).
 APP_VERSION = os.environ.get("APP_VERSION", "unknown")
+APP_RELEASE = os.environ.get("APP_RELEASE", "dev")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,8 +28,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(503, "Redis unavailable")
             return
         body = (
-            f"<h1>This is V2.0</h1>\n"
-            f"<p>Counter: {count} (version: {escape(APP_VERSION)})</p>\n"
+            f"<h1>This is V{escape(APP_RELEASE)}</h1>\n"
+            f"<p>Counter: {count} (version: {escape(APP_VERSION)}, release: {escape(APP_RELEASE)})</p>\n"
         ).encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

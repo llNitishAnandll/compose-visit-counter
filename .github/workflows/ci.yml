@@ -1,0 +1,56 @@
+name: test multi-container blue-green app
+
+on:
+  push:
+    branches:
+      - main
+      - blue-green                     # 🆕 also run on this branch
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 🆕 1. The images only exist on your laptop, so build them here
+      - name: Build app images
+        run: |
+           docker build --build-arg APP_RELEASE=1.0 -t counter-web:1.0 .
+           docker build --build-arg APP_RELEASE=2.0 -t counter-web:2.0 .
+
+      # 🆕 2. The key isn't in Git, so make a throwaway cert just for the test
+      - name: Create test certificate
+        run: |
+          mkdir -p nginx/certs
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 \
+            -keyout nginx/certs/server.key \
+            -out nginx/certs/server.crt \
+            -subj "/CN=localhost"
+
+      - name: Start the stack
+        run: docker compose up -d --wait
+
+      # 🆕 3. Test through Nginx, not port 8000
+      - name: Smoke test HTTPS
+        run: curl -fk --retry 5 --retry-all-errors --retry-delay 2 https://localhost:8443
+
+      - name: Smoke test HTTP redirect
+        run: |
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080)
+          echo "Got $CODE"
+          [ "$CODE" = "301" ]
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
