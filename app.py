@@ -1,4 +1,5 @@
 import os
+from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlsplit
 
@@ -11,6 +12,9 @@ r = redis.Redis(
     socket_connect_timeout=5,
 )
 
+# Which deployment color this container belongs to (blue/green).
+APP_VERSION = os.environ.get("APP_VERSION", "unknown")
+
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
@@ -22,9 +26,12 @@ class Handler(BaseHTTPRequestHandler):
         except redis.RedisError:
             self.send_error(503, "Redis unavailable")
             return
-        body = f"Counter: {count}\n".encode()
+        body = (
+            f"<h1>This is V2.0</h1>\n"
+            f"<p>Counter: {count} (version: {escape(APP_VERSION)})</p>\n"
+        ).encode()
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
